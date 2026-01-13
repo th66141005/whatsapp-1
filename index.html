@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>WhatsApp 监控器 (Pro 最终版)</title>
+  <style>
+    * { box-sizing: border-box; }
+    
+    body {
+      font-family: "Segoe UI", "Microsoft YaHei", -apple-system, sans-serif;
+      background: #f3f4f6;
+      margin: 0;
+      padding: 15px;
+      color: #1f2937;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* 顶部标题 */
+    header {
+      background: #2563eb;
+      color: white;
+      padding: 8px 20px;
+      border-radius: 6px;
+      font-size: 16px;
+      font-weight: bold;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2);
+      margin-bottom: 10px;
+    }
+
+    /* 主布局：垂直排列 */
+    .layout {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 10px;
+      overflow: hidden; /* 防止整个页面滚动 */
+    }
+
+    /* 通用面板 */
+    .panel {
+      background: #fff;
+      border-radius: 6px;
+      border: 1px solid #e5e7eb;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #f3f4f6;
+      flex-shrink: 0;
+    }
+    .panel-title { font-weight: 700; color: #1e40af; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+    
+    /* 1. 顶部控制栏 */
+    .controls { flex: 0 0 auto; display: flex; gap: 10px; align-items: center; background: #fff; padding: 8px; border-radius: 6px; border: 1px solid #e5e7eb; }
+    button {
+      border: none;
+      border-radius: 4px;
+      padding: 6px 12px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: white;
+      transition: all 0.2s;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-start { background: #059669; flex: 1; font-size: 13px; }
+    .btn-action { background: #4f46e5; }
+    .btn-danger { background: #d97706; }
+    .btn-log { background: #4b5563; }
+
+    /* 表格区域 */
+    .table-wrapper { flex: 1; overflow-y: auto; border: 1px solid #f3f4f6; border-radius: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: center; }
+    th { background: #f9fafb; padding: 6px; font-weight: 600; color: #4b5563; position: sticky; top: 0; z-index: 10; border-bottom: 1px solid #e5e7eb; }
+    td { padding: 5px 6px; border-bottom: 1px solid #f3f4f6; }
+    tr:hover { background: #f0f9ff; cursor: pointer; }
+    
+    /* 选中状态 */
+    tr.selected { background: #dbeafe !important; color: #1e3a8a; font-weight: 700; border-left: 3px solid #2563eb; }
+
+    /* 板块比例分配 */
+    .section-groups { height: 25%; min-height: 150px; }  /* 1. 群组列表 */
+    .section-all { height: 25%; min-height: 150px; }     /* 2. 所有汇总 (流) */
+    .section-single { flex: 1; min-height: 200px; }      /* 3. 单群详情 (核心) */
+
+    /* 辅助样式 */
+    .badge { background: #eff6ff; color: #2563eb; padding: 2px 6px; border-radius: 4px; font-size: 11px; }
+    .col-idx { width: 40px; color: #9ca3af; font-weight: bold; }
+    .highlight-phone { color: #d97706; font-family: monospace; font-weight: bold; }
+    
+    /* 日志弹窗 */
+    .log-overlay {
+      display: none; position: fixed; bottom: 20px; right: 20px;
+      width: 400px; height: 300px; background: #1f2937; border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5); z-index: 100; flex-direction: column; padding: 10px;
+    }
+    .log-content { flex: 1; overflow-y: auto; color: #34d399; font-family: monospace; font-size: 12px; white-space: pre-wrap; }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div>💬 WhatsApp 监控器 (Pro 垂直版)</div>
+    <div style="font-size: 12px; opacity: 0.9;">当前账号: <span id="account" style="font-weight:bold; color:#fbbf24;">未登录</span></div>
+  </header>
+
+  <div class="layout">
+    
+    <div class="controls">
+      <button id="btn-start" class="btn-start">🚀 启动监控 (V2核心)</button>
+      <button id="btn-refresh" class="btn-action">🔄 刷新群组</button>
+      <button id="btn-open-logs" class="btn-action">📂 打开日志</button>
+      <button id="btn-toggle-log" class="btn-log">📜 运行日志</button>
+      <button id="btn-clear" class="btn-danger">🧹 清空</button>
+    </div>
+
+    <div class="panel section-groups">
+      <div class="panel-header">
+        <span class="panel-title">📋 群组列表 <span class="badge" id="group-count">0</span></span>
+        <span style="font-size:11px; color:#6b7280;">* 点击群组查看下方详情</span>
+      </div>
+      <div class="table-wrapper">
+        <table id="groupTable">
+          <thead><tr><th>群名称</th><th>成员数</th><th>管理员权限</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel section-all">
+      <div class="panel-header">
+        <span class="panel-title">📢 变动明细 (所有群汇总)</span>
+        <span class="badge" style="background:#fff7ed; color:#c2410c;">最新在最上</span>
+      </div>
+      <div class="table-wrapper">
+        <table id="allRecordTable">
+          <thead><tr><th>时间</th><th>群组</th><th>手机号</th><th>变动详情</th></tr></thead>
+          <tbody id="all-record-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel section-single">
+      <div class="panel-header">
+        <span class="panel-title">📌 入群申请详情 (单群)</span>
+        <span class="badge" id="current-group-name" style="background:#dbeafe; color:#1e40af; font-size: 13px; font-weight: bold;">未选择</span>
+      </div>
+      <div class="table-wrapper" id="single-table-container">
+        <table id="singleRecordTable">
+          <thead>
+            <tr>
+              <th class="col-idx">序号</th>
+              <th>时间</th>
+              <th>群组</th>
+              <th>手机号</th>
+              <th>昵称 / 详情</th>
+            </tr>
+          </thead>
+          <tbody id="single-record-tbody">
+            <tr><td colspan="5" style="color:#999; padding:20px;">请点击上方群组列表选择一个群</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <div id="log-window" class="log-overlay">
+    <div style="color:#fff; border-bottom:1px solid #374151; padding-bottom:5px; margin-bottom:5px; display:flex; justify-content:space-between;">
+      <span>运行日志</span>
+      <span style="cursor:pointer;" onclick="document.getElementById('log-window').style.display='none'">✖</span>
+    </div>
+    <div id="log-content" class="log-content"></div>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
